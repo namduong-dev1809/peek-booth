@@ -1,0 +1,11 @@
+# private working files (kept on disk, never pushed)
+PLAN.md
+CLAUDE.md
+research/agy-*.md
+research/ideation.md
+.claude/
+# build output
+node_modules/
+out/
+rec/
+submission/video/*.mp4

@@ -1,0 +1,48 @@
+{
+  "voice": "en-US-AndrewNeural",
+  "site": { "url": "sample/index.html", "viewportWidth": 1280 },
+  "display": ":97",
+  "cdpPort": 9233,
+  "size": [1920, 1080],
+  "tail": 0.6,
+  "data": { "results": "data/sample-results.json" },
+  "scenes": [
+    {
+      "id": "live", "type": "LIVE", "chapter": "Demo",
+      "narration": "Press the button and the check runs on the real page. Result appears in under a second.",
+      "setup": [{ "do": "goto" }, { "do": "waitFor", "sel": "#run" }],
+      "steps": [
+        { "do": "click", "sel": "#run", "at": "check" },
+        { "do": "waitFor", "sel": "#result.done" },
+        { "do": "wait", "ms": 1500 }
+      ],
+      "rects": { "result": "#result" },
+      "zoom": { "rect": "result", "word": "Result", "label": "Real output", "hold": 2.2 }
+    },
+    {
+      "id": "graphic", "type": "GRAPHIC", "chapter": "Results", "tail": 2.2,
+      "narration": "The baseline wastes {baseline} units. Ours wastes {ours}. That is a {reductionPct} percent cut.",
+      "bars": [
+        { "label": "Baseline", "fact": "baseline", "word": "baseline", "color": "bad" },
+        { "label": "Ours", "fact": "ours", "word": "Ours", "color": "good" }
+      ],
+      "big": { "fact": "reductionPct", "suffix": "%", "label": "less waste", "word": "That" }
+    },
+    {
+      "id": "diagram", "type": "DIAGRAM", "chapter": "How",
+      "narration": "Input goes to the controller. The controller drives the output. A watchdog can lock it.",
+      "blocks": [
+        { "id": "in", "title": "Input", "sub": "sensor data", "x": 120, "y": 300, "w": 440, "h": 190, "word": "Input" },
+        { "id": "ctl", "title": "Controller", "sub": "decision logic", "x": 740, "y": 300, "w": 440, "h": 190, "word": "controller", "from": "in" },
+        { "id": "out", "title": "Output", "sub": "actuator", "x": 1360, "y": 300, "w": 440, "h": 190, "word": "output", "from": "ctl" },
+        { "id": "wd", "title": "Watchdog", "sub": "locks on bad input", "x": 740, "y": 620, "w": 440, "h": 190, "word": "watchdog", "from": "ctl" }
+      ]
+    }
+  ],
+  "outro": {
+    "title": "Project Name",
+    "tagline": "One line: number + mechanism.",
+    "links": ["Try it: https://example.com", "Code: https://github.com/you/repo"],
+    "credits": "Hackathon 2026 · Data: source · Voice: Microsoft Edge TTS"
+  }
+}

@@ -1,0 +1,18 @@
+<!doctype html><meta charset=utf-8><title>spike</title>
+<body><pre id=log></pre><canvas id=c width=400 height=300 style="background:#111"></canvas>
+<script>
+const log=m=>{document.getElementById('log').textContent+=m+'\n'};
+if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+// IndexedDB + BroadcastChannel board
+const ch=new BroadcastChannel('board');
+const db=new Promise((ok,err)=>{const r=indexedDB.open('peek',1);r.onupgradeneeded=()=>r.result.createObjectStore('runs',{keyPath:'id',autoIncrement:true});r.onsuccess=()=>ok(r.result);r.onerror=()=>err(r.error)});
+async function addRun(run){const d=await db;await new Promise((ok,err)=>{const t=d.transaction('runs','readwrite');t.objectStore('runs').add(run);t.oncomplete=ok;t.onerror=()=>err(t.error)});ch.postMessage({type:'run',run})}
+async function allRuns(){const d=await db;return new Promise(ok=>{const r=d.transaction('runs').objectStore('runs').getAll();r.onsuccess=()=>ok(r.result)})}
+window.__got=[];ch.onmessage=e=>window.__got.push(e.data);
+window.addRun=addRun;window.allRuns=allRuns;
+// reaction timing: stimulus time = rAF timestamp of the frame that draws it; response = pointerdown event.timeStamp
+const c=document.getElementById('c'),g=c.getContext('2d');window.__rt=[];
+window.showTarget=()=>requestAnimationFrame(ts=>{g.fillStyle='#f33';g.fillRect(180,130,40,40);requestAnimationFrame(ts2=>{window.__stim=ts2})});
+c.addEventListener('pointerdown',e=>{if(window.__stim!=null){window.__rt.push(e.timeStamp-window.__stim);window.__stim=null;g.clearRect(0,0,400,300)}});
+log('ready');
+</script>
