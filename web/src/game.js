@@ -1,9 +1,10 @@
 // Game page: rendering, input and the booth state machine. Rules and scoring live in engine.js.
 import {
   W, H, SESSION_MS, PHASES, EDGES,
-  buildSchedule, dailySeed, targetGeom, exposure, scoreRun,
+  buildSchedule, dailySeed, localDay, targetGeom, exposure, scoreRun,
 } from './engine.js';
 import * as store from './store.js';
+import { ordered } from './csv.js';
 
 const params = new URLSearchParams(location.search);
 const IDLE_RESET_MS = 20000;
@@ -15,7 +16,14 @@ const canvas = document.getElementById('c');
 const g = canvas.getContext('2d');
 if (params.has('split')) {
   document.body.classList.add('split');
-  document.getElementById('board').src = 'board.html';
+  const side = document.getElementById('side'), board = document.getElementById('board');
+  board.src = 'board.html';
+  const fit = () => {
+    const s = side.clientWidth / 1920;
+    board.style.setProperty('--s', s);
+    board.style.top = `${Math.max(0, (side.clientHeight - 1080 * s) / 2)}px`;
+  };
+  addEventListener('resize', fit); fit();
 }
 if ('serviceWorker' in navigator && !params.has('nosw')) navigator.serviceWorker.register('sw.js').catch(() => {}); // offline cache is a bonus, the game runs without it
 
@@ -63,31 +71,34 @@ let state = 'attract';
 let lastInput = performance.now();
 let pointer = { x: W / 2, y: H / 2 };
 let today = [];          // runs stored today (for attract top 3 and percentile)
+let top3 = [];           // cached: ranking every frame was O(n^2) per frame on a busy day
+let shownDay = '';
 let session = null;      // the run in progress
 let result = null;       // finished run, before/after saving
 let fx = [];             // short-lived hit markers
 
-const seed = params.get('seed') || dailySeed(new Date());
-const dayKey = () => {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-};
+const seedFor = () => params.get('seed') || dailySeed(new Date()); // recomputed per run: a page left open for days still changes daily
+const dayKey = () => localDay();
 async function refreshToday() {
-  try { today = await store.runsForDay(dayKey()); } catch { today = []; }
+  shownDay = dayKey();
+  try { today = await store.runsForDay(shownDay); } catch { today = []; }
+  top3 = ordered(today).slice(0, 3);
 }
+setInterval(() => { if (dayKey() !== shownDay) refreshToday(); }, 30000); // roll over at midnight
 refreshToday();
 store.subscribe?.(() => refreshToday());
 
 function startCountdown(now) {
   state = 'countdown';
-  session = { t0: now + COUNTDOWN_MS, events: buildSchedule(seed), shots: [], aimAt: new Map(), seen: new Set(), lastPhase: -1 };
+  session = { day: dayKey(), seed: seedFor(), t0: now + COUNTDOWN_MS, events: null, shots: [], aimAt: new Map(), seen: new Set(), lastPhase: -1 };
+  session.events = buildSchedule(session.seed);
   SFX.tick();
 }
 
 function finish() {
   const s = session;
   const stats = scoreRun(s.events, s.shots, [...s.aimAt.values()]);
-  result = { stats, name: ['A', 'A', 'A'], slot: 0, saved: null, at: performance.now() };
+  result = { stats, day: s.day, name: ['A', 'A', 'A'], slot: 0, saved: null, at: performance.now() };
   session = null;
   state = 'result';
 }
@@ -98,7 +109,7 @@ async function save(nameStr) {
   r.saving = true;
   const s = r.stats;
   const run = {
-    day: dayKey(), at: Date.now(), name: nameStr, event: '',
+    day: r.day, at: Date.now(), name: nameStr, event: '',
     score: s.score, reactionMs: s.reactionMs == null ? null : Math.round(s.reactionMs),
     offsetPx: s.offsetPx == null ? null : Math.round(s.offsetPx),
     discipline: s.discipline, hits: s.hits, heads: s.heads, enemies: s.enemies, misses: s.misses, wrongShots: s.wrongShots,
@@ -117,16 +128,19 @@ async function save(nameStr) {
 
 // ---------- input ----------
 canvas.addEventListener('pointermove', e => { pointer = toWorld(e); lastInput = performance.now(); });
+canvas.addEventListener('contextmenu', e => e.preventDefault()); // no browser menu over the booth screen
 canvas.addEventListener('pointerdown', e => {
+  if (!e.isPrimary || e.button > 0) return;
   const p = toWorld(e);
   pointer = p;
   lastInput = performance.now();
   if (state === 'attract') return startCountdown(e.timeStamp);
   if (state === 'play') return shoot(e.timeStamp, p);
-  if (state === 'result') return clickInitials(p);
-  if (state === 'saved') return backToAttract();
+  if (state === 'result') return justArrived(result.at) || clickInitials(p);
+  if (state === 'saved') return justArrived(result.savedAt) || backToAttract();
 });
 addEventListener('keydown', e => {
+  if (e.repeat) return;
   lastInput = performance.now();
   if (e.key === 'f' || e.key === 'F') return document.documentElement.requestFullscreen?.();
   if (state === 'attract' && (e.key === ' ' || e.key === 'Enter')) return startCountdown(performance.now());
@@ -137,9 +151,12 @@ addEventListener('keydown', e => {
       r.name[r.slot] = LETTERS[(i + 26) % 26];
     } else if (e.key === 'ArrowRight') r.slot = Math.min(2, r.slot + 1);
     else if (e.key === 'ArrowLeft') r.slot = Math.max(0, r.slot - 1);
-    else if (e.key === 'Enter') save(r.name.join(''));
-  } else if (state === 'saved' && e.key === 'Enter') backToAttract();
+    else if (e.key === 'Enter' && !justArrived(r.at)) save(r.name.join(''));
+  } else if (state === 'saved' && e.key === 'Enter' && !justArrived(result.savedAt)) backToAttract();
 });
+
+// ignore input for a moment after a screen appears, so a double click does not skip the rank card
+const justArrived = since => performance.now() - since < 600;
 
 function backToAttract() {
   result = null;
@@ -364,7 +381,7 @@ function drawAttract(now) {
   g.globalAlpha = 0.55 + 0.45 * pulse;
   text('CLICK TO PLAY', W / 2, 960, 64, COL.accent);
   g.globalAlpha = 1;
-  const top = [...today].sort((a, b) => store.rankOf(today, a) - store.rankOf(today, b)).slice(0, 3);
+  const top = top3;
   text(top.length ? "TODAY'S TOP 3" : 'Be the first on the board', W - 120, 830, 34, COL.gold, 'right');
   top.forEach((r, i) => text(`${i + 1}. ${r.name}  ${r.score}`, W - 120, 885 + i * 52, 40, COL.text, 'right'));
 }
@@ -436,6 +453,7 @@ function drawResult() {
 
 // ---------- main loop ----------
 function frame(now) {
+  requestAnimationFrame(frame); // first, so one bad frame can never stop an unattended booth
   g.setTransform(1, 0, 0, 1, 0, 0);
   g.fillStyle = '#000'; g.fillRect(0, 0, canvas.width, canvas.height);
   g.setTransform(scale, 0, 0, scale, ox, oy);
@@ -471,13 +489,17 @@ function frame(now) {
   drawCrosshair(pointer);
 
   // booth safety: nobody touching it for a while returns to attract, discarding a half-finished run
-  if (state !== 'attract' && now - lastInput > IDLE_RESET_MS && state !== 'play' && state !== 'countdown') {
-    if (state === 'result') { if (!result.saving) save('FAN').then(backToAttract); } else backToAttract();
+  const idleFrom = Math.max(lastInput, result?.at ?? 0, result?.savedAt ?? 0);
+  if (state !== 'attract' && now - idleFrom > IDLE_RESET_MS && state !== 'play' && state !== 'countdown') {
+    if (state === 'result') {
+      const st = result.stats;
+      if (st.hits + st.misses + st.wrongShots === 0) backToAttract(); // nobody played: keep it off the board
+      else if (!result.saving) save('FAN').then(backToAttract);
+    } else backToAttract();
   }
   if (state === 'saved' && now - result.savedAt > RESULT_AUTO_MS) backToAttract();
-  requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
 
 // test hooks for the recorder and QA scripts (read-only state)
-window.__peek = { get state() { return state; }, get session() { return session; }, get result() { return result; }, seed };
+window.__peek = { get state() { return state; }, get session() { return session; }, get result() { return result; }, get seed() { return session?.seed ?? seedFor(); } };

@@ -41,7 +41,9 @@ export function hash(s) {
   return h;
 }
 
-export const dailySeed = (date = new Date()) => 'peek-' + date.toISOString().slice(0, 10);
+// local calendar day, so the schedule changes at the booth's midnight, same day key as the board
+export const localDay = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+export const dailySeed = (date = new Date()) => 'peek-' + localDay(date);
 
 const pick = (r, mix) => {
   let x = r();

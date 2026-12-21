@@ -1,0 +1,7 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="Booth (game + board, split view)" type="JavascriptDebugType" uri="http://localhost:8795/?split">
+    <method v="2">
+      <option name="RunConfigurationTask" enabled="true" run_configuration_name="Serve web/" run_configuration_type="ShConfigurationType" />
+    </method>
+  </configuration>
+</component>

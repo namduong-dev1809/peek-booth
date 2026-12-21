@@ -77,7 +77,12 @@ function openDatabase(name) {
       if (!runs.indexNames.contains('day')) runs.createIndex('day', 'day');
       if (!db.objectStoreNames.contains('settings')) db.createObjectStore('settings', { keyPath: 'key' });
     };
-    request.onsuccess = () => resolve(request.result);
+    request.onsuccess = () => {
+      const db = request.result;
+      db.onversionchange = () => db.close();
+      db.onclose = () => { defaultStorePromise = undefined; }; // browser closed it (memory pressure): reopen on next call
+      resolve(db);
+    };
     request.onerror = () => reject(request.error || new Error(`Could not open IndexedDB database ${name}`));
     request.onblocked = () => reject(new Error(`Opening IndexedDB database ${name} was blocked`));
   });
@@ -168,7 +173,8 @@ export async function openStore(dbName = 'peek', channelName = dbName === 'peek'
 }
 
 let defaultStorePromise;
-const defaultStore = () => defaultStorePromise ??= openStore();
+// a failed open must not stick: drop the cached promise so the next call retries
+const defaultStore = () => defaultStorePromise ??= openStore().catch(error => { defaultStorePromise = undefined; throw error; });
 
 export function addRun(run) {
   return defaultStore().then(store => store.addRun(run));
