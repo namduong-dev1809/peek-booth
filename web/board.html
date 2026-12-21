@@ -36,12 +36,12 @@
     .panel-subtitle { color: #a9bacb; font-size: 32px; }
     .table-wrap { height: calc(100% - 96px); padding: 8px 24px 20px; }
     table { width: 100%; border-collapse: collapse; table-layout: fixed; font-variant-numeric: tabular-nums; }
-    th { height: 58px; color: #9fb0c2; text-align: right; font-size: 32px; font-weight: 650; white-space: nowrap; }
-    th:first-child, td:first-child { text-align: left; width: 11%; }
-    th:nth-child(2), td:nth-child(2) { text-align: left; width: 24%; }
-    th:nth-child(3), td:nth-child(3) { width: 21%; }
-    th:nth-child(4), td:nth-child(4) { width: 24%; }
-    th:nth-child(5), td:nth-child(5) { width: 20%; }
+    th { height: 58px; padding: 0 8px; color: #9fb0c2; text-align: right; font-size: 28px; font-weight: 650; letter-spacing: .025em; white-space: nowrap; }
+    th:first-child, td:first-child { text-align: left; width: 8%; }
+    th:nth-child(2), td:nth-child(2) { text-align: left; width: 19%; }
+    th:nth-child(3), td:nth-child(3) { width: 16%; }
+    th:nth-child(4), td:nth-child(4) { width: 27%; }
+    th:nth-child(5), td:nth-child(5) { width: 30%; }
     td { height: 58px; border-top: 1px solid #263648; text-align: right; font-size: 32px; font-weight: 650; }
     tbody tr:first-child td { height: 70px; border-top: 0; }
     .rank { color: #9fb0c2; }
@@ -73,7 +73,7 @@
     .operator h2 { margin-bottom: 22px; }
     .operator label { display: block; margin-bottom: 10px; font-size: 32px; }
     .operator input { width: 100%; min-height: 62px; padding: 10px 14px; border: 1px solid #50647a; border-radius: 9px; background: #081522; color: #fff; font-size: 32px; }
-    .operator-actions { display: flex; gap: 14px; margin-top: 18px; }
+    .operator-actions { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 18px; }
     .operator button { min-height: 60px; padding: 10px 18px; border: 0; border-radius: 9px; background: #f5a623; color: #101723; font-size: 32px; font-weight: 800; }
     .operator button.danger { background: #c84b55; color: #fff; }
     button:focus-visible, input:focus-visible { outline: 4px solid #52b8ff; outline-offset: 3px; }
@@ -136,6 +136,7 @@
     <div class="operator-actions">
       <button id="save-event" type="button">Save name</button>
       <button class="danger" id="clear-board" type="button">Clear today's board</button>
+      <button id="export-csv" type="button">Export today (CSV)</button>
     </div>
   </aside>
   <script type="module" src="./src/board.js"></script>

@@ -1,4 +1,5 @@
 import { openStore } from './store.js';
+import { ordered, runsToCsv } from './csv.js';
 
 const DEFAULT_EVENT = 'Cloud9 booth';
 const svgNS = 'http://www.w3.org/2000/svg';
@@ -22,15 +23,6 @@ function localDay(date = new Date()) {
   const month = String(date.getMonth() + 1).padStart(2, '0');
   const day = String(date.getDate()).padStart(2, '0');
   return `${year}-${month}-${day}`;
-}
-
-function ordered(runs) {
-  const reaction = value => value === null ? Infinity : value;
-  return [...runs].sort((a, b) =>
-    b.score - a.score
-    || reaction(a.reactionMs) - reaction(b.reactionMs)
-    || a.at - b.at,
-  );
 }
 
 function formatMetric(value, digits = 0) {
@@ -172,6 +164,17 @@ document.querySelector('#clear-board').addEventListener('click', async () => {
   await store.clearDay(day);
   pulseId = null;
   await refresh();
+});
+
+document.querySelector('#export-csv').addEventListener('click', async () => {
+  const day = localDay();
+  const runs = await store.runsForDay(day);
+  const url = URL.createObjectURL(new Blob([runsToCsv(runs)], { type: 'text/csv;charset=utf-8' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `peek-${day}.csv`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 0);
 });
 
 store.subscribe(message => {
