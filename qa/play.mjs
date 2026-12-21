@@ -45,6 +45,7 @@ await game.screenshot({ path: 'qa/out/result.png' });
 const stats = await game.evaluate(() => window.__peek.result.stats);
 // initials via on-screen keyboard: Q, A, B then OK (key grid: x0=560,y0=640,w=74,h=64,gap=12,cols=9)
 const key = k => { const i = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ<'.indexOf(k); const col = (k === 'OK' ? 27 : i) % 9, row = Math.floor((k === 'OK' ? 27 : i) / 9); return [560 + col * 86 + 37, 640 + row * 76 + 32]; };
+await game.waitForTimeout(800); // double-click guard on the result card
 for (const k of ['Q', 'A', 'B', 'OK']) { const [x, y] = key(k); await game.mouse.click(x, y); await game.waitForTimeout(150); }
 await game.waitForFunction(() => window.__peek.state === 'saved', null, { timeout: 5000 });
 await game.waitForTimeout(400);
