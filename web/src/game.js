@@ -1,6 +1,6 @@
 // Game page: rendering, input and the booth state machine. Rules and scoring live in engine.js.
 import {
-  W, H, SESSION_MS, PHASES, EDGES, TARGET,
+  W, H, SESSION_MS, PHASES, EDGES,
   buildSchedule, dailySeed, targetGeom, exposure, scoreRun,
 } from './engine.js';
 import * as store from './store.js';
@@ -17,7 +17,7 @@ if (params.has('split')) {
   document.body.classList.add('split');
   document.getElementById('board').src = 'board.html';
 }
-if ('serviceWorker' in navigator && !params.has('nosw')) navigator.serviceWorker.register('sw.js');
+if ('serviceWorker' in navigator && !params.has('nosw')) navigator.serviceWorker.register('sw.js').catch(() => {}); // offline cache is a bonus, the game runs without it
 
 // ---------- view transform: fixed 1920x1080 world, letterboxed ----------
 let scale = 1, ox = 0, oy = 0;
@@ -93,9 +93,10 @@ function finish() {
 }
 
 async function save(nameStr) {
-  if (result.saved || result.saving) return;
-  result.saving = true;
-  const s = result.stats;
+  const r = result; // keep a handle: the idle timer may reset `result` while the write is in flight
+  if (r.saved || r.saving) return;
+  r.saving = true;
+  const s = r.stats;
   const run = {
     day: dayKey(), at: Date.now(), name: nameStr, event: '',
     score: s.score, reactionMs: s.reactionMs == null ? null : Math.round(s.reactionMs),
@@ -105,13 +106,13 @@ async function save(nameStr) {
   try {
     const rec = await store.addRun(run);
     await refreshToday();
-    result.saved = rec;
-    result.rank = store.rankOf(today, rec);
+    r.saved = rec;
+    r.rank = store.rankOf(today, rec);
   } catch (err) {
-    result.saved = { error: String(err) };
+    r.saved = { error: String(err) };
   }
-  result.savedAt = performance.now();
-  state = 'saved';
+  r.savedAt = performance.now();
+  if (result === r) state = 'saved';
 }
 
 // ---------- input ----------
@@ -196,16 +197,75 @@ function text(s, x, y, px, color = COL.text, align = 'center', w = 700) {
   g.fillText(s, x, y);
 }
 
-function drawScene() {
-  g.fillStyle = COL.bg; g.fillRect(0, 0, W, H);
-  g.fillStyle = COL.floor; g.fillRect(0, 760, W, H - 760);
-  // cover: one block per edge, the target hides behind it
+// Background is static: paint it once into an offscreen canvas and blit it every frame.
+let bgCache = null;
+function paintBackground(c) {
+  // sky / back wall
+  let gr = c.createLinearGradient(0, 0, 0, 760);
+  gr.addColorStop(0, '#070a11'); gr.addColorStop(0.65, '#0e1522'); gr.addColorStop(1, '#16233a');
+  c.fillStyle = gr; c.fillRect(0, 0, W, 760);
+  // back wall panels with a faint horizon glow
+  c.fillStyle = '#0f1828'; c.fillRect(0, 250, W, 510);
+  c.strokeStyle = '#1a2840'; c.lineWidth = 2;
+  for (let x = 0; x <= W; x += 160) { c.beginPath(); c.moveTo(x, 250); c.lineTo(x, 760); c.stroke(); }
+  c.beginPath(); c.moveTo(0, 250); c.lineTo(W, 250); c.moveTo(0, 520); c.lineTo(W, 520); c.stroke();
+  gr = c.createLinearGradient(0, 640, 0, 760);
+  gr.addColorStop(0, 'rgba(53,166,255,0)'); gr.addColorStop(1, 'rgba(53,166,255,0.10)');
+  c.fillStyle = gr; c.fillRect(0, 640, W, 120);
+  // floor with a perspective grid toward a vanishing point above the centre
+  gr = c.createLinearGradient(0, 760, 0, H);
+  gr.addColorStop(0, '#152033'); gr.addColorStop(1, '#0a0f18');
+  c.fillStyle = gr; c.fillRect(0, 760, W, H - 760);
+  c.strokeStyle = 'rgba(53,166,255,0.10)'; c.lineWidth = 2;
+  for (let x = -1920; x <= W + 1920; x += 240) { c.beginPath(); c.moveTo(W / 2 + (x - W / 2) * 0.18, 760); c.lineTo(x, H); c.stroke(); }
+  for (let k = 1; k <= 6; k++) { const y = 760 + (H - 760) * (k / 6) ** 1.8; c.beginPath(); c.moveTo(0, y); c.lineTo(W, y); c.stroke(); }
+  c.fillStyle = '#2c3f5c'; c.fillRect(0, 758, W, 3);
+  // cover pieces: doors and an arch are wall segments, crates are stacked boxes
   for (const e of EDGES) {
-    const w = 220, x = e.dir > 0 ? e.x - w : e.x;
-    const top = e.headY - 120;
-    g.fillStyle = COL.wall; g.fillRect(x, top, w, 760 - top);
-    g.fillStyle = COL.wallEdge; g.fillRect(e.dir > 0 ? e.x - 6 : e.x, top, 6, 760 - top);
+    const w = 220, x = e.dir > 0 ? e.x - w : e.x, top = e.headY - 120, h = 760 - top;
+    c.fillStyle = 'rgba(0,0,0,0.35)'; c.beginPath(); c.ellipse(x + w / 2, 764, w * 0.62, 16, 0, 0, Math.PI * 2); c.fill();
+    const crate = e.id.includes('crate');
+    gr = c.createLinearGradient(x, 0, x + w, 0);
+    gr.addColorStop(0, crate ? '#2a2f3a' : '#1c2a3f'); gr.addColorStop(1, crate ? '#353b48' : '#243650');
+    c.fillStyle = gr; c.fillRect(x, top, w, h);
+    c.strokeStyle = crate ? '#4a5263' : '#30476a'; c.lineWidth = 4;
+    if (crate) {
+      const rows = Math.max(1, Math.round(h / 150)), rh = h / rows;
+      for (let r = 0; r < rows; r++) {
+        const y = top + r * rh;
+        c.strokeRect(x + 6, y + 6, w - 12, rh - 12);
+        c.beginPath(); c.moveTo(x + 6, y + 6); c.lineTo(x + w - 6, y + rh - 6); c.moveTo(x + w - 6, y + 6); c.lineTo(x + 6, y + rh - 6); c.stroke();
+      }
+      c.fillStyle = '#f5a623'; c.fillRect(x, top, w, 8); // hazard trim on top
+    } else {
+      for (let y = top + 60; y < 760; y += 90) { c.beginPath(); c.moveTo(x + 14, y); c.lineTo(x + w - 14, y); c.stroke(); }
+      c.fillStyle = '#35a6ff'; c.globalAlpha = 0.5; c.fillRect(x + 20, top + 24, 46, 8); c.globalAlpha = 1; // panel light
+    }
+    // lit edge on the open side: where the peek comes from
+    c.fillStyle = '#5a7fb0'; c.fillRect(e.dir > 0 ? e.x - 6 : e.x, top, 6, h);
   }
+  // vignette
+  gr = c.createRadialGradient(W / 2, H / 2, H * 0.35, W / 2, H / 2, H * 1.05);
+  gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,0.55)');
+  c.fillStyle = gr; c.fillRect(0, 0, W, H);
+}
+function drawScene() {
+  if (!bgCache) {
+    bgCache = document.createElement('canvas'); bgCache.width = W; bgCache.height = H;
+    paintBackground(bgCache.getContext('2d'));
+  }
+  g.drawImage(bgCache, 0, 0);
+}
+
+// One figure shape for all three kinds; hit boxes stay the engine's head circle + body rect.
+function figurePath(geo) {
+  const { head, body } = geo, r = 22;
+  g.beginPath();
+  g.roundRect(body.x, body.y + 6, body.w, body.h * 0.58, [r, r, 8, 8]); // torso with shoulders
+  g.rect(body.x + 8, body.y + body.h * 0.58, body.w / 2 - 12, body.h * 0.42); // legs
+  g.rect(body.x + body.w / 2 + 4, body.y + body.h * 0.58, body.w / 2 - 12, body.h * 0.42);
+  g.rect(head.x - 9, head.y + head.r - 4, 18, 14); // neck
+  g.moveTo(head.x + head.r, head.y); g.arc(head.x, head.y, head.r, 0, Math.PI * 2);
 }
 
 function drawTarget(ev, t, flicker) {
@@ -217,19 +277,28 @@ function drawTarget(ev, t, flicker) {
   g.beginPath();
   if (e.dir > 0) g.rect(e.x, 0, W - e.x, H); else g.rect(0, 0, e.x, H);
   g.clip();
-  const c = COL[ev.kind];
+  const c = COL[ev.kind], { head, body } = geo;
   if (ev.kind === 'decoy') {
-    g.globalAlpha = flicker ? 0.45 : 0.85;
-    g.strokeStyle = c; g.lineWidth = 5; g.setLineDash([10, 8]);
-    g.strokeRect(geo.body.x, geo.body.y, geo.body.w, geo.body.h);
-    g.beginPath(); g.arc(geo.head.x, geo.head.y, geo.head.r, 0, Math.PI * 2); g.stroke();
+    g.globalAlpha = flicker ? 0.35 : 0.8;
+    figurePath(geo);
+    g.fillStyle = 'rgba(89,240,216,0.18)'; g.fill();
+    g.strokeStyle = c; g.lineWidth = 4; g.setLineDash([10, 8]); g.stroke(); g.setLineDash([]);
+    g.fillStyle = 'rgba(89,240,216,0.35)'; // scanlines
+    for (let y = body.y + ((t / 12) % 12); y < body.y + body.h; y += 12) g.fillRect(body.x, y, body.w, 2);
   } else {
-    g.fillStyle = c;
-    g.fillRect(geo.body.x, geo.body.y, geo.body.w, geo.body.h);
-    g.beginPath(); g.arc(geo.head.x, geo.head.y, geo.head.r, 0, Math.PI * 2); g.fill();
+    g.shadowColor = c; g.shadowBlur = 24;
+    figurePath(geo);
+    const gr = g.createLinearGradient(body.x, 0, body.x + body.w, 0);
+    gr.addColorStop(0, c); gr.addColorStop(1, ev.kind === 'enemy' ? '#b8322b' : '#1d6fb3');
+    g.fillStyle = gr; g.fill();
+    g.shadowBlur = 0;
+    // visor: tells you which way the figure faces
+    g.fillStyle = ev.kind === 'enemy' ? '#ffe08a' : '#d9f0ff';
+    g.beginPath(); g.roundRect(head.x - e.dir * 4 - 15, head.y - 6, 30, 9, 4); g.fill();
+    g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(body.x, body.y + body.h * 0.36, body.w, 10); // belt
     if (ev.kind === 'friend') { // friendly marker: chevron above the head
       g.beginPath();
-      g.moveTo(geo.head.x - 18, geo.head.y - 52); g.lineTo(geo.head.x, geo.head.y - 36); g.lineTo(geo.head.x + 18, geo.head.y - 52);
+      g.moveTo(head.x - 18, head.y - 52); g.lineTo(head.x, head.y - 36); g.lineTo(head.x + 18, head.y - 52);
       g.lineWidth = 6; g.strokeStyle = c; g.stroke();
     }
   }
@@ -262,6 +331,10 @@ function drawFx(now) {
     g.moveTo(f.x - r, f.y + r); g.lineTo(f.x - r / 2, f.y + r / 2);
     g.moveTo(f.x + r, f.y + r); g.lineTo(f.x + r / 2, f.y + r / 2);
     g.stroke();
+    if (f.kind === 'wrong') { // red edge flash: the mistake is felt, not just read
+      g.strokeStyle = COL.enemy; g.lineWidth = 24 * k; g.strokeRect(0, 0, W, H); g.strokeStyle = c; g.lineWidth = 4;
+    }
+    if (f.kind === 'head') { g.beginPath(); g.arc(f.x, f.y, 10 + (1 - k) * 60, 0, Math.PI * 2); g.stroke(); }
     if (f.kind === 'head') text('HEADSHOT', f.x, f.y - 60, 28, COL.gold);
     if (f.kind === 'wrong') text('HOLD FIRE', f.x, f.y - 60, 28, COL.enemy);
     g.globalAlpha = 1;
@@ -288,7 +361,7 @@ function drawAttract(now) {
   text('Hold the angle. 60 seconds. Shoot enemies, hold fire on the rest.', W / 2, 210, 40, COL.dim, 'center', 500);
   legend(120, 860);
   const pulse = 0.6 + 0.4 * Math.sin(now / 300);
-  g.globalAlpha = pulse;
+  g.globalAlpha = 0.55 + 0.45 * pulse;
   text('CLICK TO PLAY', W / 2, 960, 64, COL.accent);
   g.globalAlpha = 1;
   const top = [...today].sort((a, b) => store.rankOf(today, a) - store.rankOf(today, b)).slice(0, 3);
@@ -299,6 +372,8 @@ function drawAttract(now) {
 function drawHud(t) {
   const phase = PHASES.findIndex(p => t >= p.from && t < p.to);
   const left = Math.max(0, Math.ceil((SESSION_MS - t) / 1000));
+  g.fillStyle = '#1d2a3d'; g.fillRect(0, 0, W, 8);
+  g.fillStyle = left <= 10 ? COL.enemy : COL.accent; g.fillRect(0, 0, W * Math.max(0, 1 - t / SESSION_MS), 8);
   text(String(left), W / 2, 70, 72, left <= 10 ? COL.enemy : COL.text, 'center', 900);
   if (phase >= 0) text(`${phase + 1}/3  ${PHASES[phase].name.toUpperCase()}`, 60, 60, 34, COL.dim, 'left');
   // announce each phase for 2.5 s with the target types it adds
@@ -315,7 +390,7 @@ function drawHud(t) {
 function pct(x) { return x == null ? '-' : Math.round(x * 100) + '%'; }
 function fmtMs(x) { return x == null ? '-' : Math.round(x) + ' ms'; }
 
-function drawResult(now) {
+function drawResult() {
   const s = result.stats;
   g.fillStyle = 'rgba(11,15,23,0.92)'; g.fillRect(0, 0, W, H);
   text('RUN COMPLETE', W / 2, 90, 48, COL.dim);
@@ -328,7 +403,8 @@ function drawResult(now) {
   ];
   cards.forEach(([label, value, sub], i) => {
     const x = 180 + i * 400;
-    g.fillStyle = '#121a27'; g.fillRect(x, 300, 360, 200);
+    g.fillStyle = '#121a27'; g.beginPath(); g.roundRect(x, 300, 360, 200, 16); g.fill();
+    g.fillStyle = [COL.accent, COL.gold, COL.decoy, COL.enemy][i]; g.fillRect(x + 24, 300, 312, 5);
     text(label, x + 180, 340, 30, COL.dim);
     text(value, x + 180, 410, 64, COL.text, 'center', 900);
     text(sub, x + 180, 470, 24, COL.dim, 'center', 500);
@@ -390,13 +466,13 @@ function frame(now) {
     if (t >= SESSION_MS) finish();
   }
 
-  if (state === 'result' || state === 'saved') drawResult(now);
+  if (state === 'result' || state === 'saved') drawResult();
   if (state !== 'attract' || now - lastInput < 4000) drawFx(now);
   drawCrosshair(pointer);
 
   // booth safety: nobody touching it for a while returns to attract, discarding a half-finished run
   if (state !== 'attract' && now - lastInput > IDLE_RESET_MS && state !== 'play' && state !== 'countdown') {
-    if (state === 'result') save('FAN').then(backToAttract); else backToAttract();
+    if (state === 'result') { if (!result.saving) save('FAN').then(backToAttract); } else backToAttract();
   }
   if (state === 'saved' && now - result.savedAt > RESULT_AUTO_MS) backToAttract();
   requestAnimationFrame(frame);
