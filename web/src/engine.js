@@ -12,11 +12,11 @@ export const PHASES = [
 // Cover edges: where a target can peek from. dir = side the target slides out to.
 // headY is fixed per edge, like a real map angle: holding it at head height is the skill.
 export const EDGES = [
-  { id: 'L-door', x: 430, headY: 470, dir: 1 },
-  { id: 'L-crate', x: 700, headY: 610, dir: -1 },
-  { id: 'C-arch', x: 960, headY: 420, dir: 1 },
-  { id: 'R-crate', x: 1230, headY: 600, dir: 1 },
-  { id: 'R-door', x: 1490, headY: 480, dir: -1 },
+  { id: 'L-door', x: 380, headY: 470, dir: 1 },
+  { id: 'L-crate', x: 600, headY: 610, dir: -1 },
+  { id: 'C-arch', x: 1180, headY: 420, dir: 1 },
+  { id: 'R-crate', x: 1400, headY: 600, dir: -1 },
+  { id: 'R-door', x: 1760, headY: 480, dir: -1 },
 ];
 
 export const TARGET = { headR: 26, bodyW: 70, bodyH: 190, slideMs: 110 };

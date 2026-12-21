@@ -9,3 +9,5 @@ node_modules/
 out/
 rec/
 submission/video/*.mp4
+qa/out/
+qa/node_modules
