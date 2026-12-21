@@ -58,8 +58,10 @@ for (let i = 1; i <= N; i++) {
   const score = await game.evaluate(() => window.__peek.result.stats.score);
   const walkAway = i % 2 === 0;
   if (!walkAway) {
+    await game.waitForTimeout(800); // the game ignores clicks for 600 ms after the card appears (double-click guard)
     for (const k of ['B', 'O', 'T', 'OK']) { const [x, y] = key(k); await game.mouse.click(x, y); await game.waitForTimeout(120); }
     await game.waitForFunction(() => window.__peek.state === 'saved', null, { timeout: 5000 });
+    await game.waitForTimeout(700);
     await game.mouse.click(W / 2, H - 60); // next player taps to return to attract
   } else {
     await game.mouse.move(5, 5); // leave the mouse; idle timer must save + reset

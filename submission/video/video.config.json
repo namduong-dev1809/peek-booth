@@ -1,48 +1,303 @@
 {
-  "voice": "en-US-AndrewNeural",
-  "site": { "url": "sample/index.html", "viewportWidth": 1280 },
-  "display": ":97",
-  "cdpPort": 9233,
-  "size": [1920, 1080],
-  "tail": 0.6,
-  "data": { "results": "data/sample-results.json" },
-  "scenes": [
+ "voice": "en-US-AndrewNeural",
+ "site": {
+  "url": "http://localhost:8795/",
+  "viewportWidth": 1920
+ },
+ "display": ":97",
+ "cdpPort": 9233,
+ "size": [
+  1920,
+  1080
+ ],
+ "tail": 0.6,
+ "data": {
+  "soak": "../../qa/booth-soak.json",
+  "store": "../../qa/store-soak.json",
+  "junie": "../../qa/junie-runs.json"
+ },
+ "scenes": [
+  {
+   "id": "hook",
+   "type": "LIVE",
+   "chapter": "Demo",
+   "tail": 1.0,
+   "narration": "This is Peek: a {sessionSeconds} second drill for an esports booth. Hold the angle. When a red enemy peeks, snap to the head. Holograms flicker out fast, and teammates cross your line, so hold fire. Shoot one by mistake, and the whole screen tells you.",
+   "setup": [
     {
-      "id": "live", "type": "LIVE", "chapter": "Demo",
-      "narration": "Press the button and the check runs on the real page. Result appears in under a second.",
-      "setup": [{ "do": "goto" }, { "do": "waitFor", "sel": "#run" }],
-      "steps": [
-        { "do": "click", "sel": "#run", "at": "check" },
-        { "do": "waitFor", "sel": "#result.done" },
-        { "do": "wait", "ms": 1500 }
-      ],
-      "rects": { "result": "#result" },
-      "zoom": { "rect": "result", "word": "Result", "label": "Real output", "hold": 2.2 }
+     "do": "goto",
+     "url": "?nosw&seed=peek-video-6"
     },
     {
-      "id": "graphic", "type": "GRAPHIC", "chapter": "Results", "tail": 2.2,
-      "narration": "The baseline wastes {baseline} units. Ours wastes {ours}. That is a {reductionPct} percent cut.",
-      "bars": [
-        { "label": "Baseline", "fact": "baseline", "word": "baseline", "color": "bad" },
-        { "label": "Ours", "fact": "ours", "word": "Ours", "color": "good" }
-      ],
-      "big": { "fact": "reductionPct", "suffix": "%", "label": "less waste", "word": "That" }
+     "do": "wait",
+     "ms": 1500
     },
     {
-      "id": "diagram", "type": "DIAGRAM", "chapter": "How",
-      "narration": "Input goes to the controller. The controller drives the output. A watchdog can lock it.",
-      "blocks": [
-        { "id": "in", "title": "Input", "sub": "sensor data", "x": 120, "y": 300, "w": 440, "h": 190, "word": "Input" },
-        { "id": "ctl", "title": "Controller", "sub": "decision logic", "x": 740, "y": 300, "w": 440, "h": 190, "word": "controller", "from": "in" },
-        { "id": "out", "title": "Output", "sub": "actuator", "x": 1360, "y": 300, "w": 440, "h": 190, "word": "output", "from": "ctl" },
-        { "id": "wd", "title": "Watchdog", "sub": "locks on bad input", "x": 740, "y": 620, "w": 440, "h": 190, "word": "watchdog", "from": "ctl" }
-      ]
+     "do": "run",
+     "fn": "start"
+    },
+    {
+     "do": "run",
+     "fn": "play",
+     "until": 39000,
+     "holdUntil": 40000
     }
-  ],
-  "outro": {
-    "title": "Project Name",
-    "tagline": "One line: number + mechanism.",
-    "links": ["Try it: https://example.com", "Code: https://github.com/you/repo"],
-    "credits": "Hackathon 2026 · Data: source · Voice: Microsoft Edge TTS"
+   ],
+   "steps": [
+    {
+     "do": "run",
+     "fn": "play",
+     "from": 40000,
+     "blunder": true,
+     "until": 56500,
+     "blunderAfter": 50000
+    }
+   ]
+  },
+  {
+   "id": "result",
+   "type": "LIVE",
+   "chapter": "Demo",
+   "tail": 1.5,
+   "narration": "The result card shows what the player actually did: median reaction time on hits, how far the crosshair sat from the head when the target appeared, and how often they held fire. Three letters, all with the mouse. The second screen updates the moment the run is saved. No Wi-Fi, no server, no account.",
+   "setup": [
+    {
+     "do": "goto",
+     "url": "?nosw&split&seed=peek-video"
+    },
+    {
+     "do": "wait",
+     "ms": 2000
+    },
+    {
+     "do": "run",
+     "fn": "start"
+    },
+    {
+     "do": "run",
+     "fn": "play"
+    },
+    {
+     "do": "run",
+     "fn": "initials",
+     "name": "BTA",
+     "gap": 150
+    },
+    {
+     "do": "run",
+     "fn": "next"
+    },
+    {
+     "do": "run",
+     "fn": "start"
+    },
+    {
+     "do": "run",
+     "fn": "play",
+     "sloppy": true
+    },
+    {
+     "do": "run",
+     "fn": "initials",
+     "name": "BTB",
+     "gap": 150
+    },
+    {
+     "do": "run",
+     "fn": "next"
+    },
+    {
+     "do": "run",
+     "fn": "start"
+    },
+    {
+     "do": "run",
+     "fn": "play"
+    }
+   ],
+   "steps": [
+    {
+     "do": "run",
+     "fn": "initials",
+     "name": "BTC",
+     "at": "Three"
+    },
+    {
+     "do": "wait",
+     "ms": 1000
+    }
+   ]
+  },
+  {
+   "id": "booth",
+   "type": "GRAPHIC",
+   "chapter": "Booth-ready",
+   "tail": 2.2,
+   "narration": "A booth runs all day with nobody at the keyboard. We ran {sessions} sessions back to back in real Chrome, and walked away from {walkAways} of them. Every abandoned run saved itself and the game reset. Memory went from {heapStartMB} to {heapEndMB} megabytes, and the console logged {errors} errors.",
+   "bars": [
+    {
+     "label": "Heap, session 1 (MB)",
+     "fact": "heapStartMB",
+     "word": "Memory",
+     "color": "good"
+    },
+    {
+     "label": "Heap, last session (MB)",
+     "fact": "heapEndMB",
+     "word": "megabytes",
+     "color": "good"
+    }
+   ],
+   "big": {
+    "fact": "sessions",
+    "suffix": "",
+    "label": "back-to-back sessions",
+    "word": "ran"
+   }
+  },
+  {
+   "id": "operator",
+   "type": "LIVE",
+   "chapter": "Booth-ready",
+   "narration": "Staff press O on the second screen to rename the event, clear the day, or export today's ranking as a spreadsheet file.",
+   "setup": [
+    {
+     "do": "goto",
+     "url": "board.html"
+    },
+    {
+     "do": "wait",
+     "ms": 1500
+    }
+   ],
+   "steps": [
+    {
+     "do": "run",
+     "fn": "operator",
+     "at": "O"
+    },
+    {
+     "do": "wait",
+     "ms": 2500
+    }
+   ],
+   "rects": {
+    "panel": "#operator"
+   },
+   "zoom": {
+    "rect": "panel",
+    "word": "rename",
+    "label": "Operator panel",
+    "hold": 2.5
+   }
+  },
+  {
+   "id": "junie",
+   "type": "GRAPHIC",
+   "chapter": "JetBrains",
+   "tail": 2.0,
+   "narration": "The storage layer, the second screen, the soak harness and the export were written by Junie, the JetBrains coding agent, from two written specs. The first task took {junie1Sec} seconds, the second {junie2Sec}. Junie ran the test suite itself each time, and finished with {junieTests} tests passing.",
+   "bars": [
+    {
+     "label": "Junie task 1: store + board + soak (s)",
+     "fact": "junie1Sec",
+     "word": "first",
+     "color": "good"
+    },
+    {
+     "label": "Junie task 2: CSV export (s)",
+     "fact": "junie2Sec",
+     "word": "second#1",
+     "color": "good"
+    }
+   ],
+   "big": {
+    "fact": "junieTests",
+    "suffix": "",
+    "label": "tests passing",
+    "word": "finished"
+   }
+  },
+  {
+   "id": "how",
+   "type": "DIAGRAM",
+   "chapter": "How",
+   "narration": "One small engine holds the rules: a daily seed, so everyone faces the same run today, and the scoring. The game writes each run to IndexedDB in the browser. A BroadcastChannel tells the second screen to redraw. A service worker keeps it running offline. WebStorm's inspections checked the whole project before release.",
+   "blocks": [
+    {
+     "id": "eng",
+     "title": "engine.js",
+     "sub": "daily seed + scoring",
+     "x": 120,
+     "y": 200,
+     "w": 440,
+     "h": 170,
+     "word": "engine"
+    },
+    {
+     "id": "game",
+     "title": "Game screen",
+     "sub": "canvas, mouse only",
+     "x": 740,
+     "y": 200,
+     "w": 440,
+     "h": 170,
+     "word": "game",
+     "from": "eng"
+    },
+    {
+     "id": "db",
+     "title": "IndexedDB store",
+     "sub": "built by Junie",
+     "x": 740,
+     "y": 470,
+     "w": 440,
+     "h": 170,
+     "word": "IndexedDB",
+     "from": "game"
+    },
+    {
+     "id": "board",
+     "title": "Second screen",
+     "sub": "built by Junie",
+     "x": 1360,
+     "y": 470,
+     "w": 440,
+     "h": 170,
+     "word": "BroadcastChannel",
+     "from": "db"
+    },
+    {
+     "id": "sw",
+     "title": "Service worker",
+     "sub": "works offline",
+     "x": 120,
+     "y": 470,
+     "w": 440,
+     "h": 170,
+     "word": "service"
+    },
+    {
+     "id": "jb",
+     "title": "WebStorm",
+     "sub": "inspections + run configs",
+     "x": 740,
+     "y": 740,
+     "w": 440,
+     "h": 170,
+     "word": "WebStorm's",
+     "from": "db"
+    }
+   ]
   }
+ ],
+ "outro": {
+  "title": "Peek",
+  "tagline": "60-second angle drill + offline live leaderboard for a booth",
+  "links": [
+   "Play: namduong-dev1809.github.io/peek-booth",
+   "Code: github.com/namduong-dev1809/peek-booth"
+  ],
+  "credits": "Cloud9 x JetBrains 2026 \u00b7 Built with WebStorm and Junie \u00b7 Voice: Microsoft Edge TTS"
+ }
 }

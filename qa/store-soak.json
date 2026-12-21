@@ -1,0 +1,11 @@
+{
+ "sessions": 1000,
+ "totalMs": 635.7,
+ "msPerSession": 0.636,
+ "recordsInDb": 1000,
+ "heapBeforeBytes": 1906681,
+ "heapAfterBytes": 3239047,
+ "errors": [],
+ "browser": "159.0.8154.107",
+ "at": "2026-12-21T09:13:30.766Z"
+}

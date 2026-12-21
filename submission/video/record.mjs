@@ -3,6 +3,7 @@
 // Output: rec/scene-<id>.mp4 + rec/events-<id>.json {lag, length, width, height, events:[{t, type: rects|click|step, ...}]}
 //   t = seconds from the first narration word; lag = seconds of video before t=0 (Remotion trims them).
 // Steps (setup runs before recording starts, steps while recording). Any step may carry "at":"word[#k]" = wait until 0.4 s before the voice says it.
+//   {do:"run", fn} calls export fn(page, step) from steps.mjs.
 //   {do:"goto", url?}  {do:"click", sel}  {do:"type", sel, text}  {do:"waitFor", sel, ms?}  {do:"wait", ms}
 // Scene "rects": {name: css selector}; screen-pixel rects are logged after every step so Remotion can frame/zoom them.
 import { spawn } from 'node:child_process';
@@ -69,6 +70,7 @@ try {
     else if (s.do === 'type') await page.fill(s.sel, s.text, to);
     else if (s.do === 'waitFor') await page.waitForSelector(s.sel, to);
     else if (s.do === 'wait') await sleep(s.ms);
+    else if (s.do === 'run') await (await import(`${HERE}steps.mjs`))[s.fn](page, s); // project-specific scripted input
     else throw new Error(`unknown step ${JSON.stringify(s)}`);
     if (recording) events.push({ t: now(), type: 'step', do: s.do, sel: s.sel });
     await snap();
